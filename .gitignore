@@ -1,0 +1,55 @@
+# Power BI Files
+*.pbix.tmp
+*.pbit.tmp
+
+# Power BI Backup Files
+*.pbix~
+
+# Power BI Desktop Workspace Files
+*.pbiworkspace
+
+# Power BI Cache Files
+*.pbi
+
+# Temporary Files
+~$*
+*.tmp
+*.temp
+
+# Windows Thumbnail Cache
+Thumbs.db
+ehthumbs.db
+
+# Folder config file
+Desktop.ini
+
+# Recycle Bin
+$RECYCLE.BIN/
+
+# Mac Files
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Editor directories and files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Logs
+*.log
+
+# Personal Data (se houver dados sensíveis)
+# *.csv
+# *.xlsx
+
+# Backup files
+backup/
+*.bak
+
+# Office Temporary Files
+~$*.docx
+~$*.xlsx
+

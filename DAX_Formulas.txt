@@ -1,0 +1,369 @@
+═══════════════════════════════════════════════════════════════
+    FÓRMULAS DAX - DESAFIO STAR SCHEMA
+═══════════════════════════════════════════════════════════════
+
+📅 1. TABELA D_CALENDÁRIO
+───────────────────────────────────────────────────────────────
+
+D_Calendário = 
+ADDCOLUMNS(
+    CALENDAR(
+        DATE(2013, 1, 1), 
+        DATE(2014, 12, 31)
+    ),
+    "Ano", YEAR([Date]),
+    "Mês", MONTH([Date]),
+    "Nome do Mês", FORMAT([Date], "MMMM"),
+    "Trimestre", "T" & QUARTER([Date]),
+    "Dia da Semana", WEEKDAY([Date], 2),
+    "Nome do Dia", FORMAT([Date], "DDDD"),
+    "Ano-Mês", FORMAT([Date], "YYYY-MM"),
+    "Semestre", "S" & IF(MONTH([Date]) <= 6, 1, 2)
+)
+
+
+═══════════════════════════════════════════════════════════════
+📊 2. MEDIDAS BÁSICAS
+═══════════════════════════════════════════════════════════════
+
+Total Vendas = SUM(F_Vendas[Sales])
+
+Total Lucro = SUM(F_Vendas[Profit])
+
+Total COGS = SUM(F_Vendas[COGS])
+
+Total Unidades Vendidas = SUM(F_Vendas[Units Sold])
+
+Total Gross Sales = SUM(F_Vendas[Gross Sales])
+
+Total Descontos = SUM(F_Vendas[Discounts])
+
+
+═══════════════════════════════════════════════════════════════
+📈 3. MEDIDAS DE ANÁLISE
+═══════════════════════════════════════════════════════════════
+
+Margem de Lucro % = 
+DIVIDE(
+    SUM(F_Vendas[Profit]), 
+    SUM(F_Vendas[Sales]), 
+    0
+) * 100
+
+Ticket Médio = 
+DIVIDE(
+    SUM(F_Vendas[Sales]), 
+    SUM(F_Vendas[Units Sold]), 
+    0
+)
+
+Preço Médio de Venda = 
+AVERAGE(F_Vendas[Sale Price])
+
+Custo Médio de Manufatura = 
+AVERAGE(F_Vendas[Manufacturing Price])
+
+Taxa de Desconto % = 
+DIVIDE(
+    SUM(F_Vendas[Discounts]),
+    SUM(F_Vendas[Gross Sales]),
+    0
+) * 100
+
+
+═══════════════════════════════════════════════════════════════
+📅 4. MEDIDAS DE INTELIGÊNCIA DE TEMPO (TIME INTELLIGENCE)
+═══════════════════════════════════════════════════════════════
+
+Vendas Ano Anterior = 
+CALCULATE(
+    [Total Vendas],
+    SAMEPERIODLASTYEAR(D_Calendário[Date])
+)
+
+Vendas Mês Anterior = 
+CALCULATE(
+    [Total Vendas],
+    PREVIOUSMONTH(D_Calendário[Date])
+)
+
+Vendas Acumulado no Ano = 
+CALCULATE(
+    [Total Vendas],
+    DATESYTD(D_Calendário[Date])
+)
+
+Crescimento YoY % = 
+VAR VendasAtual = [Total Vendas]
+VAR VendasAnoAnterior = [Vendas Ano Anterior]
+RETURN
+    DIVIDE(
+        VendasAtual - VendasAnoAnterior,
+        VendasAnoAnterior,
+        0
+    ) * 100
+
+Crescimento MoM % = 
+VAR VendasAtual = [Total Vendas]
+VAR VendasMesAnterior = [Vendas Mês Anterior]
+RETURN
+    DIVIDE(
+        VendasAtual - VendasMesAnterior,
+        VendasMesAnterior,
+        0
+    ) * 100
+
+
+═══════════════════════════════════════════════════════════════
+🎯 5. MEDIDAS AVANÇADAS
+═══════════════════════════════════════════════════════════════
+
+Ranking Produtos por Vendas = 
+RANKX(
+    ALL(D_Produtos[Product]),
+    [Total Vendas],
+    ,
+    DESC,
+    Dense
+)
+
+Participação % no Total = 
+DIVIDE(
+    [Total Vendas],
+    CALCULATE(
+        [Total Vendas],
+        ALL(D_Produtos[Product])
+    ),
+    0
+) * 100
+
+Top 3 Produtos = 
+VAR TopN = 3
+VAR RankProduto = [Ranking Produtos por Vendas]
+RETURN
+    IF(RankProduto <= TopN, [Total Vendas], BLANK())
+
+Média Móvel 3 Meses = 
+CALCULATE(
+    [Total Vendas],
+    DATESINPERIOD(
+        D_Calendário[Date],
+        LASTDATE(D_Calendário[Date]),
+        -3,
+        MONTH
+    )
+) / 3
+
+
+═══════════════════════════════════════════════════════════════
+🌍 6. MEDIDAS POR SEGMENTO/PAÍS
+═══════════════════════════════════════════════════════════════
+
+Total Países = DISTINCTCOUNT(F_Vendas[Country])
+
+Total Segmentos = DISTINCTCOUNT(F_Vendas[Segment])
+
+Vendas por País = 
+CALCULATE(
+    [Total Vendas],
+    ALLEXCEPT(F_Vendas, F_Vendas[Country])
+)
+
+Melhor País = 
+VAR MelhorPais = 
+    TOPN(
+        1,
+        VALUES(F_Vendas[Country]),
+        [Total Vendas],
+        DESC
+    )
+RETURN
+    CONCATENATEX(MelhorPais, F_Vendas[Country], ", ")
+
+
+═══════════════════════════════════════════════════════════════
+💰 7. MEDIDAS DE LUCRATIVIDADE
+═══════════════════════════════════════════════════════════════
+
+ROI % = 
+DIVIDE(
+    [Total Lucro],
+    [Total COGS],
+    0
+) * 100
+
+Margem Bruta % = 
+DIVIDE(
+    [Total Gross Sales] - [Total COGS],
+    [Total Gross Sales],
+    0
+) * 100
+
+Lucro Médio por Transação = 
+DIVIDE(
+    [Total Lucro],
+    COUNTROWS(F_Vendas),
+    0
+)
+
+Eficiência de Desconto = 
+DIVIDE(
+    [Total Vendas],
+    [Total Descontos],
+    0
+)
+
+
+═══════════════════════════════════════════════════════════════
+🎨 8. MEDIDAS PARA FORMATAÇÃO CONDICIONAL
+═══════════════════════════════════════════════════════════════
+
+Cor Crescimento = 
+VAR Crescimento = [Crescimento YoY %]
+RETURN
+    SWITCH(
+        TRUE(),
+        Crescimento > 0, "🟢 Verde",
+        Crescimento < 0, "🔴 Vermelho",
+        "🟡 Amarelo"
+    )
+
+Indicador Performance = 
+VAR Margem = [Margem de Lucro %]
+RETURN
+    SWITCH(
+        TRUE(),
+        Margem >= 50, "⭐ Excelente",
+        Margem >= 30, "✅ Bom",
+        Margem >= 10, "⚠️ Regular",
+        "❌ Ruim"
+    )
+
+
+═══════════════════════════════════════════════════════════════
+🔢 9. COLUNAS CALCULADAS (SE NECESSÁRIO)
+═══════════════════════════════════════════════════════════════
+
+-- Na tabela F_Vendas:
+
+Categoria Valor = 
+SWITCH(
+    TRUE(),
+    F_Vendas[Sales] > 100000, "Alto Valor",
+    F_Vendas[Sales] > 50000, "Médio Valor",
+    "Baixo Valor"
+)
+
+Faixa Desconto = 
+SWITCH(
+    TRUE(),
+    F_Vendas[Discount Band] = "None", "Sem Desconto",
+    F_Vendas[Discount Band] = "Low", "Baixo",
+    F_Vendas[Discount Band] = "Medium", "Médio",
+    F_Vendas[Discount Band] = "High", "Alto",
+    "Outros"
+)
+
+-- Na tabela D_Calendário:
+
+É Fim de Semana = 
+IF(
+    WEEKDAY(D_Calendário[Date], 2) >= 6,
+    "Sim",
+    "Não"
+)
+
+
+═══════════════════════════════════════════════════════════════
+📋 10. MEDIDAS PARA KPIs
+═══════════════════════════════════════════════════════════════
+
+Meta Vendas = 5000000  -- Ajuste conforme necessário
+
+Atingimento Meta % = 
+DIVIDE(
+    [Total Vendas],
+    [Meta Vendas],
+    0
+) * 100
+
+Status Meta = 
+VAR Atingimento = [Atingimento Meta %]
+RETURN
+    IF(
+        Atingimento >= 100,
+        "✅ Meta Atingida",
+        "⏳ Em Progresso"
+    )
+
+Vendas Necessárias = 
+MAX([Meta Vendas] - [Total Vendas], 0)
+
+
+═══════════════════════════════════════════════════════════════
+🎯 11. MEDIDAS PARA ANÁLISE DE PRODUTOS
+═══════════════════════════════════════════════════════════════
+
+Produtos Vendidos = DISTINCTCOUNT(F_Vendas[Produto])
+
+Produto Mais Vendido = 
+VAR TopProduto = 
+    TOPN(
+        1,
+        VALUES(F_Vendas[Produto]),
+        [Total Unidades Vendidas],
+        DESC
+    )
+RETURN
+    CONCATENATEX(TopProduto, F_Vendas[Produto], ", ")
+
+Produto Mais Lucrativo = 
+VAR TopProduto = 
+    TOPN(
+        1,
+        VALUES(F_Vendas[Produto]),
+        [Total Lucro],
+        DESC
+    )
+RETURN
+    CONCATENATEX(TopProduto, F_Vendas[Produto], ", ")
+
+
+═══════════════════════════════════════════════════════════════
+✨ 12. MEDIDAS ÚTEIS PARA DASHBOARDS
+═══════════════════════════════════════════════════════════════
+
+Total Transações = COUNTROWS(F_Vendas)
+
+Valor Médio Transação = 
+DIVIDE(
+    [Total Vendas],
+    [Total Transações],
+    0
+)
+
+Texto Resumo Vendas = 
+"Total de " & 
+FORMAT([Total Vendas], "R$ #,##0.00") & 
+" em " & [Total Transações] & " transações"
+
+Última Atualização = 
+"Dados atualizados até " & 
+FORMAT(MAX(D_Calendário[Date]), "DD/MMM/YYYY")
+
+
+═══════════════════════════════════════════════════════════════
+FIM DO ARQUIVO
+═══════════════════════════════════════════════════════════════
+
+💡 DICAS:
+- Copie e cole estas fórmulas diretamente no Power BI
+- Adapte os nomes das tabelas/colunas se necessário
+- Teste cada medida após criar
+- Use estas medidas em cartões, gráficos e tabelas
+- Combine medidas para criar análises mais complexas
+
+📚 Para aprender mais sobre DAX:
+- https://dax.guide
+- Documentação oficial Microsoft
+
